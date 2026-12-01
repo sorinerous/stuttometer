@@ -149,23 +149,17 @@ struct FramePacingTracker {
 
         if (mode == FrameTriggerMode::HYBRID || mode == FrameTriggerMode::DYNAMIC_ONLY) {
             if (res.spike_ratio >= spike_multiplier && (dur_ms - effective_mean_for_spike) >= min_spike_delta_ms) {
+                bool was_empty = candidates.empty();
                 CandidateOutcome outcome = process_cadence_candidate(dur_ms, mean_ms);
                 
-                switch (outcome) {
-                    case CandidateOutcome::STABLE:
-                        res.is_stutter = false;
-                        res.reason = TriggerReason::NONE;
-                        break;
-                    case CandidateOutcome::SEEDED:
-                        res.is_stutter = false;
-                        res.reason = TriggerReason::NONE;
-                        break;
-                    case CandidateOutcome::RESET:
-                    case CandidateOutcome::STALLED:
-                    default:
-                        res.is_stutter = true;
-                        res.reason = TriggerReason::RELATIVE_SPIKE;
-                        break;
+                if (outcome == CandidateOutcome::SEEDED && was_empty) {
+                    // This is the first frame of a potential transition.
+                    res.is_stutter = false;
+                    res.reason = TriggerReason::NONE;
+                } else {
+                    // This is a spike relative to the current baseline or candidate mean.
+                    res.is_stutter = true;
+                    res.reason = TriggerReason::RELATIVE_SPIKE;
                 }
             } else {
                 // Not a spike: still process candidates to allow baseline promotion
@@ -175,22 +169,17 @@ struct FramePacingTracker {
 
         // 4. Static Fallback (Hybrid Mode)
         if (mode == FrameTriggerMode::HYBRID && static_trigger) {
+            bool was_empty = candidates.empty();
             CandidateOutcome outcome = process_cadence_candidate(dur_ms, mean_ms);
-            switch (outcome) {
-                case CandidateOutcome::STABLE:
-                    res.is_stutter = false;
-                    res.reason = TriggerReason::NONE;
-                    break;
-                case CandidateOutcome::SEEDED:
-                    res.is_stutter = false;
-                    res.reason = TriggerReason::NONE;
-                    break;
-                case CandidateOutcome::RESET:
-                case CandidateOutcome::STALLED:
-                default:
-                    res.is_stutter = true;
-                    res.reason = TriggerReason::STATIC_THRESHOLD;
-                    break;
+            if (outcome == CandidateOutcome::SEEDED && was_empty) {
+                res.is_stutter = false;
+                res.reason = TriggerReason::NONE;
+            } else if (outcome == CandidateOutcome::STABLE) {
+                res.is_stutter = false;
+                res.reason = TriggerReason::NONE;
+            } else {
+                res.is_stutter = true;
+                res.reason = TriggerReason::STATIC_THRESHOLD;
             }
         }
 
