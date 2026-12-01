@@ -107,6 +107,7 @@ struct EtwSessionConfig {
     bool enable_d3d12{true};
     bool enable_kernel_memory{true};
     bool enable_kernel_process_events{true};
+    bool enable_stack_walk{false}; // Added for "Find Culprit" mode
     uint32_t flush_interval_ms{100};
 };
 
@@ -144,8 +145,8 @@ struct AntimalwarePathEntry {
     uint64_t timestamp_qpc{0}; // Stop event QPC timestamp for exact freshness validation
     wchar_t  path[260]{};      // Null-terminated UTF-16 scan path
 };
-static_assert(sizeof(AntimalwarePathEntry) == 536, "AntimalwarePathEntry must be 536 bytes");
-static_assert(std::is_trivially_copyable_v<AntimalwarePathEntry>, "AntimalwarePathEntry must be trivially copyable");
+static_assert(sizeof(AntimalwarePathEntry) == 536, \"AntimalwarePathEntry must be 536 bytes\");
+static_assert(std::is_trivially_copyable_v<AntimalwarePathEntry>, \"AntimalwarePathEntry must be trivially copyable\");
 
 struct PsoInFlight {
     uint64_t start_qpc{0};
@@ -155,16 +156,16 @@ struct PsoInFlight {
     uint16_t flags{0};
     uint8_t  _pad[6]{0};
 };
-static_assert(sizeof(PsoInFlight) == 32, "PsoInFlight must be 32 bytes");
-static_assert(std::is_trivially_copyable_v<PsoInFlight>, "PsoInFlight must be trivially copyable");
+static_assert(sizeof(PsoInFlight) == 32, \"PsoInFlight must be 32 bytes\");
+static_assert(std::is_trivially_copyable_v<PsoInFlight>, \"PsoInFlight must be trivially copyable\");
 
 struct WorkingSetTrimInFlight {
     uint64_t start_qpc{0};
     uint32_t pid{0};
     uint32_t pad{0};
 };
-static_assert(sizeof(WorkingSetTrimInFlight) == 16, "WorkingSetTrimInFlight must be 16 bytes");
-static_assert(std::is_trivially_copyable_v<WorkingSetTrimInFlight>, "WorkingSetTrimInFlight must be trivially copyable");
+static_assert(sizeof(WorkingSetTrimInFlight) == 16, \"WorkingSetTrimInFlight must be 16 bytes\");
+static_assert(std::is_trivially_copyable_v<WorkingSetTrimInFlight>, \"WorkingSetTrimInFlight must be trivially copyable\");
 
 struct ThreadSwitchOut {
     uint64_t qpc{0};
@@ -190,20 +191,20 @@ struct LastFlipEntry {
     uint32_t pid{0};
     uint32_t tid{0};
 };
-static_assert(sizeof(PresentInFlight) == 32, "PresentInFlight must be 32 bytes");
-static_assert(std::is_trivially_copyable_v<PresentInFlight>, "PresentInFlight must be trivially copyable");
-static_assert(sizeof(DiskInFlight) == 24, "DiskInFlight must be 24 bytes");
-static_assert(std::is_trivially_copyable_v<DiskInFlight>, "DiskInFlight must be trivially copyable");
-static_assert(sizeof(AntimalwareScanInFlight) == 16, "AntimalwareScanInFlight must be 16 bytes");
-static_assert(std::is_trivially_copyable_v<AntimalwareScanInFlight>, "AntimalwareScanInFlight must be trivially copyable");
-static_assert(sizeof(ThreadSwitchOut) == 16, "ThreadSwitchOut must be 16 bytes");
-static_assert(std::is_trivially_copyable_v<ThreadSwitchOut>, "ThreadSwitchOut must be trivially copyable");
-static_assert(sizeof(TidPidEntry) == 16, "TidPidEntry must be 16 bytes");
-static_assert(std::is_trivially_copyable_v<TidPidEntry>, "TidPidEntry must be trivially copyable");
-static_assert(sizeof(LastPresentEntry) == 24, "LastPresentEntry must be 24 bytes");
-static_assert(std::is_trivially_copyable_v<LastPresentEntry>, "LastPresentEntry must be trivially copyable");
-static_assert(sizeof(LastFlipEntry) == 16, "LastFlipEntry must be 16 bytes");
-static_assert(std::is_trivially_copyable_v<LastFlipEntry>, "LastFlipEntry must be trivially copyable");
+static_assert(sizeof(PresentInFlight) == 32, \"PresentInFlight must be 32 bytes\");
+static_assert(std::is_trivially_copyable_v<PresentInFlight>, \"PresentInFlight must be trivially copyable\");
+static_assert(sizeof(DiskInFlight) == 24, \"DiskInFlight must be 24 bytes\");
+static_assert(std::is_trivially_copyable_v<DiskInFlight>, \"DiskInFlight must be trivially copyable\");
+static_assert(sizeof(AntimalwareScanInFlight) == 16, \"AntimalwareScanInFlight must be 16 bytes\");
+static_assert(std::is_trivially_copyable_v<AntimalwareScanInFlight>, \"AntimalwareScanInFlight must be trivially copyable\");
+static_assert(sizeof(ThreadSwitchOut) == 16, \"ThreadSwitchOut must be 16 bytes\");
+static_assert(std::is_trivially_copyable_v<ThreadSwitchOut>, \"ThreadSwitchOut must be trivially copyable\");
+static_assert(sizeof(TidPidEntry) == 16, \"TidPidEntry must be 16 bytes\");
+static_assert(std::is_trivially_copyable_v<TidPidEntry>, \"TidPidEntry must be trivially copyable\");
+static_assert(sizeof(LastPresentEntry) == 24, \"LastPresentEntry must be 24 bytes\");
+static_assert(std::is_trivially_copyable_v<LastPresentEntry>, \"LastPresentEntry must be trivially copyable\");
+static_assert(sizeof(LastFlipEntry) == 16, \"LastFlipEntry must be 16 bytes\");
+static_assert(std::is_trivially_copyable_v<LastFlipEntry>, \"LastFlipEntry must be trivially copyable\");
 
 struct PresentDeltaResult {
     uint64_t effective_dur_us{0};
@@ -352,7 +353,7 @@ static inline uint64_t make_pso_key(uint32_t tid, uint64_t pso_ptr) noexcept {
 [[nodiscard]] inline uint64_t activity_id_to_key(const GUID& guid) noexcept {
     uint64_t low = 0, high = 0;
     std::memcpy(&low, &guid, sizeof(uint64_t));
-    std::memcpy(&high, reinterpret_cast<const uint8_t*>(&guid) + sizeof(uint64_t), sizeof(uint64_t));
+    std::memcpy(&high, reinterpret_cast<const uint8_t*>(&guid) + sizeof(uint64_t));
     uint64_t k = low ^ (high * 0x9E3779B97F4A7C15ULL);
     k ^= k >> 30;
     k *= 0xbf58476d1ce4e5b9ULL;
@@ -362,7 +363,7 @@ static inline uint64_t make_pso_key(uint32_t tid, uint64_t pso_ptr) noexcept {
     return (k == 0) ? 1ULL : k;
 }
 
-// SplitMix64-based nonzero token hash for AntimalwarePathEntry keys (0 is reserved for "absent").
+// SplitMix64-based nonzero token hash for AntimalwarePathEntry keys (0 is reserved for \"absent\").
 [[nodiscard]] inline uint64_t hash_antimalware_scan_key(uint64_t k) noexcept {
     k ^= k >> 30;
     k *= 0xbf58476d1ce4e5b9ULL;
@@ -421,8 +422,8 @@ public:
         if (!antimalware_paths_.lookup(path_token, entry)) return false;
         if (entry.timestamp_qpc != expected_qpc) return false;
         std::memcpy(out_path, entry.path, sizeof(out_path));
-        out_path[259] = L'\0';
-        return out_path[0] != L'\0';
+        out_path[259] = L'\\0';
+        return out_path[0] != L'\\0';
     }
 
     [[nodiscard]] ProviderStatus provider_status() const noexcept {
